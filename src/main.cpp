@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include "task.hpp"
+#include "os/os.hpp"
 
 constexpr uint32_t TASK_A_STACK_SIZE = 256;
 
@@ -24,6 +25,8 @@ static TaskControlBlock taskATCB = {
     .state = TaskState::Ready,
 };
 
-void setup() {}
+void setup() {
+  os_init();
+}
 
 void loop() {}
