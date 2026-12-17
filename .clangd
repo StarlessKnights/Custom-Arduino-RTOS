@@ -1,0 +1,14 @@
+CompileFlags:
+  CompilationDatabase: .
+  Add: [-Wno-unknown-warning-option]
+  Remove:
+    # GCC-only flags clang doesn't understand
+    - -mfloat-abi=*
+    - -mfpu=*
+    - -fno-fat-lto-objects
+    - -fno-tree-loop-distribute-patterns
+    - -Wlogical-op
+    - -Waggregate-return
+    - -mno-unaligned-access
+Diagnostics:
+  Suppress: [drv_unknown_argument]

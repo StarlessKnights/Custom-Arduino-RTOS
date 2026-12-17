@@ -1,0 +1,13 @@
+{
+    "C_Cpp.intelliSenseEngine": "disabled",
+    "C_Cpp.autocomplete": "disabled",
+    "C_Cpp.errorSquiggles": "disabled",
+    "C_Cpp.formatting": "disabled",
+    "C_Cpp.default.configurationProvider": "",
+    "clangd.arguments": [
+        "--query-driver=/Users/ryannirmal/.platformio/packages/toolchain-gccarmnoneeabi/bin/arm-none-eabi-*",
+        "--background-index",
+        "--header-insertion=never",
+        "--clang-tidy=false"
+    ]
+}
