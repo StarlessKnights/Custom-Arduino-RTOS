@@ -20,8 +20,8 @@ static const TaskDefinition taskADefinition = {
 };
 
 static TaskControlBlock taskATCB = {
-    .definition = &taskADefinition,
     .savedStackPointer = nullptr,
+    .definition = &taskADefinition,
     .state = TaskState::Ready,
 };
 
