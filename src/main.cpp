@@ -27,6 +27,10 @@ static TaskControlBlock taskATCB = {
 
 void setup() {
   os_init();
+
+  os_create_task(taskATCB, taskADefinition);
+
+  os_start();
 }
 
 void loop() {}

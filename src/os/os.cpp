@@ -5,6 +5,9 @@ constexpr uint32_t MIN_TASK_STACK_SIZE = 128;
 constexpr uint32_t CONTEXT_WORDS = 16;
 constexpr uint32_t CONTEXT_BYTES = CONTEXT_WORDS * sizeof(uint32_t);
 
+extern "C" [[noreturn]]
+void start_first_task(uint32_t* psp, void (*entry)(), void (*task_exit)());
+
 void os_init() {
   scheduler.currentTask = nullptr;
   scheduler.taskCount = 0;
@@ -79,4 +82,20 @@ bool os_create_task(TaskControlBlock& tcb, const TaskDefinition& definition) {
   scheduler.taskCount++;
 
   return true;
+}
+
+void os_start() {
+  if (scheduler.taskCount == 0) {
+    return;
+  }
+
+  TaskControlBlock* first = scheduler.taskTable[0];
+  first->state = TaskState::Running;
+  scheduler.currentTask = first;
+  scheduler.running = true;
+
+  // skip reserved portion of stack
+  uint32_t* topOfStack = first->savedStackPointer + CONTEXT_WORDS;
+
+  start_first_task(topOfStack, first->definition->entry, task_exit_trampoline);
 }
