@@ -22,8 +22,10 @@ void os_init() {
 
 [[noreturn]]
 void task_exit_trampoline() {
-  // send to kernel
+  scheduler.currentTask->state = TaskState::Terminated;
+
   while (true) {
+    __asm volatile("svc #0");
   }
 }
 
@@ -68,18 +70,29 @@ extern "C" uint32_t* os_switch_context(uint32_t* outgoing_sp) {
   scheduler.currentTask->savedStackPointer = outgoing_sp;
   scheduler.currentTask->state = TaskState::Ready;
 
-  uint32_t nextIndex = 0;
+  uint32_t currentIndex = 0;
   for (uint32_t i = 0; i < scheduler.taskCount; i++) {
     if (scheduler.taskTable[i] == scheduler.currentTask) {
-      nextIndex = (i + 1) % scheduler.taskCount;
+      currentIndex = i;
       break;
     }
   }
 
-  scheduler.currentTask = scheduler.taskTable[nextIndex];
-  scheduler.currentTask->state = TaskState::Running;
+  for (uint32_t offset = 1; offset <= scheduler.taskCount; offset++) {
+    uint32_t nextIndex = (currentIndex + offset) % scheduler.taskCount;
+    TaskControlBlock* candidate = scheduler.taskTable[nextIndex];
 
-  return scheduler.currentTask->savedStackPointer;
+    if (candidate->state == TaskState::Ready) {
+      scheduler.currentTask = candidate;
+      scheduler.currentTask->state = TaskState::Running;
+
+      return scheduler.currentTask->savedStackPointer;
+    }
+  }
+
+  while (true) {
+    __asm volatile("wfi");
+  }
 }
 
 bool os_create_task(TaskControlBlock& tcb, const TaskDefinition& definition) {
