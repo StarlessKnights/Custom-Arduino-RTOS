@@ -64,6 +64,24 @@ uint32_t* os_build_initial_stack(const TaskDefinition& definition) {
   return sp;
 }
 
+extern "C" uint32_t* os_switch_context(uint32_t* outgoing_sp) {
+  scheduler.currentTask->savedStackPointer = outgoing_sp;
+  scheduler.currentTask->state = TaskState::Ready;
+
+  uint32_t nextIndex = 0;
+  for (uint32_t i = 0; i < scheduler.taskCount; i++) {
+    if (scheduler.taskTable[i] == scheduler.currentTask) {
+      nextIndex = (i + 1) % scheduler.taskCount;
+      break;
+    }
+  }
+
+  scheduler.currentTask = scheduler.taskTable[nextIndex];
+  scheduler.currentTask->state = TaskState::Running;
+
+  return scheduler.currentTask->savedStackPointer;
+}
+
 bool os_create_task(TaskControlBlock& tcb, const TaskDefinition& definition) {
   // validation
   if (definition.entry == nullptr || definition.stackBase == nullptr || definition.stackSize < MIN_TASK_STACK_SIZE ||

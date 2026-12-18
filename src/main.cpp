@@ -3,12 +3,26 @@
 #include "os/os.hpp"
 
 constexpr uint32_t TASK_A_STACK_SIZE = 256;
+constexpr uint32_t TASK_B_STACK_SIZE = 256;
 
 alignas(8) static uint32_t taskAStack[TASK_A_STACK_SIZE / sizeof(uint32_t)];
+alignas(8) static uint32_t taskBStack[TASK_B_STACK_SIZE / sizeof(uint32_t)];
 
 void taskA() {
+  volatile uint32_t taskACounter = 0;
+
   while (true) {
-    __asm volatile("nop");
+    taskACounter++;
+    __asm volatile("svc #0");
+  }
+}
+
+void taskB() {
+  volatile uint32_t taskBCounter = 0;
+
+  while (true) {
+    taskBCounter++;
+    __asm volatile("svc #0");
   }
 }
 
@@ -25,10 +39,24 @@ static TaskControlBlock taskATCB = {
     .state = TaskState::Ready,
 };
 
+static const TaskDefinition taskBDefinition = {
+    .name = "Task B",
+    .entry = taskB,
+    .stackBase = taskBStack,
+    .stackSize = TASK_B_STACK_SIZE,
+};
+
+static TaskControlBlock taskBTCB = {
+    .savedStackPointer = nullptr,
+    .definition = &taskBDefinition,
+    .state = TaskState::Ready,
+};
+
 void setup() {
   os_init();
 
   os_create_task(taskATCB, taskADefinition);
+  os_create_task(taskBTCB, taskBDefinition);
 
   os_start();
 }

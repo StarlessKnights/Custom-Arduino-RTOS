@@ -14,5 +14,6 @@ inline void os_disable_fpu() {
 
 void os_init();
 uint32_t* os_build_initial_stack(const TaskDefinition& definition);
+extern "C" uint32_t* os_switch_context(uint32_t* outgoing_sp);
 bool os_create_task(TaskControlBlock& tcb, const TaskDefinition& definition);
 void os_start();

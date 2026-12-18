@@ -22,3 +22,22 @@ start_first_task:
     bx r1
 
 .size start_first_task, . - start_first_task
+
+.global SVC_Handler
+.type SVC_Handler, %function
+.thumb_func
+SVC_Handler:
+    mrs r0, psp
+    stmdb r0!, {r4-r11}
+
+    @ push lr to keep EXC_RETURN value safe to exit the exception handler
+    push {r12, lr}
+    bl os_switch_context
+    pop {r12, lr}
+
+    ldmia r0!, {r4-r11}
+    msr psp, r0
+    isb
+    bx lr
+
+.size SVC_Handler, . - SVC_Handler
