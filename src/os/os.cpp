@@ -68,6 +68,8 @@ uint32_t* os_build_initial_stack(const TaskDefinition& definition) {
 
 extern "C" uint32_t* os_switch_context(uint32_t* outgoing_sp) {
   scheduler.currentTask->savedStackPointer = outgoing_sp;
+
+  if (scheduler.currentTask->state == TaskState::Running) {
   scheduler.currentTask->state = TaskState::Ready;
 
   uint32_t currentIndex = 0;

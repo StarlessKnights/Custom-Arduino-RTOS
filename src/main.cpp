@@ -28,6 +28,12 @@ void taskB() {
 
   while (true) {
     taskBCounter++;
+
+    if (taskBCounter % 3'000'000 == 0) {
+      __asm volatile("nop");
+      return;
+    }
+
     __asm volatile("svc #0");
   }
 }
