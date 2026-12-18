@@ -2,6 +2,16 @@
 
 #include "task.hpp"
 
+constexpr uintptr_t SCB_CPACR_ADDR = 0xE000ED88;
+constexpr uint32_t CPACR_FPU_MASK = (0xFUL << 20);  // bits 20-23 (CP10 and CP11)
+
+inline void os_disable_fpu() {
+  volatile uint32_t* cpacr = reinterpret_cast<volatile uint32_t*>(SCB_CPACR_ADDR);
+  *cpacr &= ~CPACR_FPU_MASK;
+  __asm volatile("dsb" ::: "memory");
+  __asm volatile("isb" ::: "memory");
+}
+
 void os_init();
 uint32_t* os_build_initial_stack(const TaskDefinition& definition);
 bool os_create_task(TaskControlBlock& tcb, const TaskDefinition& definition);

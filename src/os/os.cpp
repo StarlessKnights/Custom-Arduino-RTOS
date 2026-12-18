@@ -9,6 +9,8 @@ extern "C" [[noreturn]]
 void start_first_task(uint32_t* psp, void (*entry)(), void (*task_exit)());
 
 void os_init() {
+  os_disable_fpu();
+
   scheduler.currentTask = nullptr;
   scheduler.taskCount = 0;
   scheduler.running = false;
