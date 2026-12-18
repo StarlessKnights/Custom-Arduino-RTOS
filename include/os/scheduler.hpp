@@ -11,4 +11,4 @@ struct Scheduler {
   bool running;
 };
 
-static Scheduler scheduler;
+inline static Scheduler scheduler;
