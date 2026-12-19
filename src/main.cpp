@@ -18,8 +18,6 @@ void taskA() {
       __asm volatile("nop");
       return;
     }
-
-    __asm volatile("svc #0");
   }
 }
 
@@ -33,8 +31,6 @@ void taskB() {
       __asm volatile("nop");
       return;
     }
-
-    __asm volatile("svc #0");
   }
 }
 

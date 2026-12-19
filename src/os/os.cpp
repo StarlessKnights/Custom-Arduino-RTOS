@@ -70,7 +70,8 @@ extern "C" uint32_t* os_switch_context(uint32_t* outgoing_sp) {
   scheduler.currentTask->savedStackPointer = outgoing_sp;
 
   if (scheduler.currentTask->state == TaskState::Running) {
-  scheduler.currentTask->state = TaskState::Ready;
+    scheduler.currentTask->state = TaskState::Ready;
+  }
 
   uint32_t currentIndex = 0;
   for (uint32_t i = 0; i < scheduler.taskCount; i++) {
@@ -124,6 +125,18 @@ void os_start() {
     return;
   }
 
+  // set pendsv to lowest priority
+  *(volatile uint32_t*)0xE000ED20 |= (0xFFUL << 16);
+
+  // configure systick for 1ms ticks
+  static constexpr uint32_t SYST_CSR = 0xE000E010;
+  static constexpr uint32_t SYST_RVR = 0xE000E014;
+  static constexpr uint32_t SYST_CVR = 0xE000E018;
+
+  *(volatile uint32_t*)SYST_RVR = 48000 - 1;  // reload value (1 ms)
+  *(volatile uint32_t*)SYST_CVR = 0;          // clear current value
+  *(volatile uint32_t*)SYST_CSR = 0x07;
+
   TaskControlBlock* first = scheduler.taskTable[0];
   first->state = TaskState::Running;
   scheduler.currentTask = first;
@@ -133,4 +146,9 @@ void os_start() {
   uint32_t* topOfStack = first->savedStackPointer + CONTEXT_WORDS;
 
   start_first_task(topOfStack, first->definition->entry, task_exit_trampoline);
+}
+
+extern "C" void SysTick_Handler() {
+  g_ticks++;
+  *(volatile uint32_t*)SCB_ICSR = PENDSVSET_BIT;
 }

@@ -5,6 +5,10 @@
 constexpr uintptr_t SCB_CPACR_ADDR = 0xE000ED88;
 constexpr uint32_t CPACR_FPU_MASK = (0xFUL << 20);  // bits 20-23 (CP10 and CP11)
 
+inline volatile uint32_t g_ticks = 0;
+static constexpr uint32_t SCB_ICSR = 0xE000ED04;
+static constexpr uint32_t PENDSVSET_BIT = (1UL << 28);
+
 inline void os_disable_fpu() {
   volatile uint32_t* cpacr = reinterpret_cast<volatile uint32_t*>(SCB_CPACR_ADDR);
   *cpacr &= ~CPACR_FPU_MASK;
@@ -17,3 +21,5 @@ uint32_t* os_build_initial_stack(const TaskDefinition& definition);
 extern "C" uint32_t* os_switch_context(uint32_t* outgoing_sp);
 bool os_create_task(TaskControlBlock& tcb, const TaskDefinition& definition);
 void os_start();
+
+extern "C" void SysTick_Handler();

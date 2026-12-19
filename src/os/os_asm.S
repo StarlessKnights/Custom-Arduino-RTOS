@@ -27,6 +27,23 @@ start_first_task:
 .type SVC_Handler, %function
 .thumb_func
 SVC_Handler:
+    ldr r0, =0xE000ED04       @ Address of ICSR register
+    ldr r1, =(1 << 28)        @ PENDSVSET bit (bit 28)
+
+    @ trigger pendsv
+    str r1, [r0]
+
+    @ flush
+    dsb
+    isb
+    bx  lr
+
+.size SVC_Handler, . - SVC_Handler
+
+.global PendSV_Handler
+.type PendSV_Handler, %function
+.thumb_func
+PendSV_Handler:
     mrs r0, psp
     stmdb r0!, {r4-r11}
 
@@ -40,4 +57,4 @@ SVC_Handler:
     isb
     bx lr
 
-.size SVC_Handler, . - SVC_Handler
+.size PendSV_Handler, . - PendSV_Handler
