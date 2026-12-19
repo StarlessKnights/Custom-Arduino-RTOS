@@ -16,8 +16,7 @@ struct TaskDefinition {
 struct TaskControlBlock {
   // sp saved from task
   uint32_t* savedStackPointer;
-
   const TaskDefinition* definition;
-
   TaskState state;
+  uint32_t wakeTick;
 };

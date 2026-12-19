@@ -1,7 +1,8 @@
 #include "os/os.hpp"
+#include <Arduino.h>
 #include "os/scheduler.hpp"
 
-constexpr uint32_t MIN_TASK_STACK_SIZE = 128;
+constexpr uint32_t MIN_TASK_STACK_SIZE = 64;
 constexpr uint32_t CONTEXT_WORDS = 16;
 constexpr uint32_t CONTEXT_BYTES = CONTEXT_WORDS * sizeof(uint32_t);
 
@@ -12,6 +13,7 @@ void os_init() {
   os_disable_fpu();
 
   scheduler.currentTask = nullptr;
+  scheduler.idleTask = nullptr;
   scheduler.taskCount = 0;
   scheduler.running = false;
 
@@ -66,6 +68,23 @@ uint32_t* os_build_initial_stack(const TaskDefinition& definition) {
   return sp;
 }
 
+void os_delay(uint32_t ms) {
+  if (ms == 0) {
+    // if no delay, immediately trigger PendSV
+    *(volatile uint32_t*)SCB_ICSR = PENDSVSET_BIT;
+    return;
+  }
+
+  __disable_irq();
+  scheduler.currentTask->wakeTick = g_ticks + ms;
+  scheduler.currentTask->state = TaskState::Blocked;
+  __enable_irq();
+
+  *(volatile uint32_t*)SCB_ICSR = PENDSVSET_BIT;
+  __asm volatile("dsb");
+  __asm volatile("isb");
+}
+
 extern "C" uint32_t* os_switch_context(uint32_t* outgoing_sp) {
   scheduler.currentTask->savedStackPointer = outgoing_sp;
 
@@ -73,7 +92,9 @@ extern "C" uint32_t* os_switch_context(uint32_t* outgoing_sp) {
     scheduler.currentTask->state = TaskState::Ready;
   }
 
-  uint32_t currentIndex = 0;
+  // The idle task is not in the table. If it was running, start the scan so
+  // that the first candidate is taskTable[0].
+  uint32_t currentIndex = scheduler.taskCount - 1;
   for (uint32_t i = 0; i < scheduler.taskCount; i++) {
     if (scheduler.taskTable[i] == scheduler.currentTask) {
       currentIndex = i;
@@ -93,9 +114,11 @@ extern "C" uint32_t* os_switch_context(uint32_t* outgoing_sp) {
     }
   }
 
-  while (true) {
-    __asm volatile("wfi");
-  }
+  // nothing runnable: fall back to the idle task
+  scheduler.currentTask = scheduler.idleTask;
+  scheduler.currentTask->state = TaskState::Running;
+
+  return scheduler.currentTask->savedStackPointer;
 }
 
 bool os_create_task(TaskControlBlock& tcb, const TaskDefinition& definition) {
@@ -120,8 +143,23 @@ bool os_create_task(TaskControlBlock& tcb, const TaskDefinition& definition) {
   return true;
 }
 
+bool os_set_idle_task(TaskControlBlock& tcb, const TaskDefinition& definition) {
+  uint32_t* initialSP = os_build_initial_stack(definition);
+  if (initialSP == nullptr) {
+    return false;
+  }
+
+  tcb.savedStackPointer = initialSP;
+  tcb.definition = &definition;
+  tcb.state = TaskState::Ready;
+
+  scheduler.idleTask = &tcb;
+
+  return true;
+}
+
 void os_start() {
-  if (scheduler.taskCount == 0) {
+  if (scheduler.taskCount == 0 || scheduler.idleTask == nullptr) {
     return;
   }
 
@@ -150,5 +188,15 @@ void os_start() {
 
 extern "C" void SysTick_Handler() {
   g_ticks++;
+
+  for (uint32_t i = 0; i < scheduler.taskCount; i++) {
+    TaskControlBlock* t = scheduler.taskTable[i];
+    if (t->state == TaskState::Blocked) {
+      if ((int32_t)(g_ticks - t->wakeTick) >= 0) {
+        t->state = TaskState::Ready;
+      }
+    }
+  }
+
   *(volatile uint32_t*)SCB_ICSR = PENDSVSET_BIT;
 }

@@ -1,0 +1,15 @@
+{
+  "lsp": {
+    "clangd": {
+      "binary": {
+        "arguments": [
+          "--query-driver=/Users/ryannirmal/.platformio/packages/toolchain-gccarmnoneeabi/bin/arm-none-eabi-*",
+          "--background-index",
+          "--header-insertion=never",
+          "--clang-tidy=false",
+          "--compile-commands-dir=."
+        ]
+      }
+    }
+  }
+}
