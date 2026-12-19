@@ -191,7 +191,8 @@ extern "C" void SysTick_Handler() {
 
   for (uint32_t i = 0; i < scheduler.taskCount; i++) {
     TaskControlBlock* t = scheduler.taskTable[i];
-    if (t->state == TaskState::Blocked) {
+
+    if (t->state == TaskState::Blocked && t->waitingOn == nullptr) {
       if ((int32_t)(g_ticks - t->wakeTick) >= 0) {
         t->state = TaskState::Ready;
       }
@@ -199,4 +200,61 @@ extern "C" void SysTick_Handler() {
   }
 
   *(volatile uint32_t*)SCB_ICSR = PENDSVSET_BIT;
+}
+
+void os_mutex_init(Mutex* m) {
+  m->locked = false;
+  m->owner = nullptr;
+}
+
+void os_mutex_lock(Mutex* m) {
+  while (true) {
+    __disable_irq();
+
+    if (!m->locked) {
+      m->locked = true;
+      m->owner = scheduler.currentTask;
+      __enable_irq();
+      return;
+    }
+
+    scheduler.currentTask->waitingOn = m;
+    scheduler.currentTask->state = TaskState::Blocked;
+    __enable_irq();
+
+    *(volatile uint32_t*)SCB_ICSR = PENDSVSET_BIT;
+    __asm volatile("dsb");
+    __asm volatile("isb");
+  }
+}
+void os_mutex_unlock(Mutex* m) {
+  __disable_irq();
+
+  if (m->owner != scheduler.currentTask) {
+    __enable_irq();
+    return;
+  }
+
+  m->locked = false;
+  m->owner = nullptr;
+
+  bool wokeSomeone = false;
+  for (uint32_t i = 0; i < scheduler.taskCount; i++) {
+    TaskControlBlock* t = scheduler.taskTable[i];
+    if (t->state == TaskState::Blocked && t->waitingOn == m) {
+      t->waitingOn = nullptr;
+      t->state = TaskState::Ready;
+      wokeSomeone = true;
+
+      break;  // Wake one waiter at a time
+    }
+  }
+
+  __enable_irq();
+
+  if (wokeSomeone) {
+    *(volatile uint32_t*)SCB_ICSR = PENDSVSET_BIT;
+    __asm volatile("dsb");
+    __asm volatile("isb");
+  }
 }

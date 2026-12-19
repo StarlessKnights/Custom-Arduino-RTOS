@@ -3,6 +3,7 @@
 #include <cstdint>
 #include "os/os.hpp"
 #include "task.hpp"
+#include "shared.hpp"
 
 constexpr uint32_t TASK_IDLE_STACK_SIZE = 128;
 constexpr uint32_t TASK_A_STACK_SIZE = 256;
@@ -21,32 +22,29 @@ void taskIdle() {
 }
 
 void taskA() {
-  volatile uint32_t taskACounter = 0;
-
   while (true) {
-    taskACounter++;
+    os_mutex_lock(&sharedMutex);
 
-    if (taskACounter % 2'000'000 == 0) {
-      __asm volatile("nop");
-      return;
+    shared.a++;
+
+    for (volatile int i = 0; i < 500; i++) {
     }
 
-    os_delay(500);
+    shared.b++;
+
+    os_mutex_unlock(&sharedMutex);
   }
 }
 
 void taskB() {
-  volatile uint32_t taskBCounter = 0;
-
   while (true) {
-    taskBCounter++;
+    os_mutex_lock(&sharedMutex);
 
-    if (taskBCounter % 3'000'000 == 0) {
-      __asm volatile("nop");
-      return;
+    if (shared.a != shared.b) {
+      shared.mismatches++;
     }
 
-    os_delay(500);
+    os_mutex_unlock(&sharedMutex);
   }
 }
 
@@ -77,16 +75,22 @@ static TaskControlBlock taskIdleTCB = {
     .savedStackPointer = nullptr,
     .definition = &taskIdleDefinition,
     .state = TaskState::Ready,
+    .wakeTick = 0,
+    .waitingOn = nullptr,
 };
 
 static TaskControlBlock taskATCB = {
     .savedStackPointer = nullptr,
     .definition = &taskADefinition,
     .state = TaskState::Ready,
+    .wakeTick = 0,
+    .waitingOn = nullptr,
 };
 
 static TaskControlBlock taskBTCB = {
     .savedStackPointer = nullptr,
     .definition = &taskBDefinition,
     .state = TaskState::Ready,
+    .wakeTick = 0,
+    .waitingOn = nullptr,
 };

@@ -24,4 +24,8 @@ bool os_create_task(TaskControlBlock& tcb, const TaskDefinition& definition);
 bool os_set_idle_task(TaskControlBlock& tcb, const TaskDefinition& definition);
 void os_start();
 
+void os_mutex_init(Mutex* m);
+void os_mutex_lock(Mutex* m);
+void os_mutex_unlock(Mutex* m);
+
 extern "C" void SysTick_Handler();
