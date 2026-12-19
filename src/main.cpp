@@ -1,11 +1,17 @@
 #include <Arduino.h>
 #include "task_def.hpp"
 #include "os/os.hpp"
+#include "shared.hpp"
+#include <Wire.h>
+#include <Modulino.h>
 
 void setup() {
-  os_init();
+  Modulino.begin();
+  distance.begin();
+  pixels.begin();
 
-  os_mutex_init(&sharedMutex);
+  os_mutex_init(&i2cMutex);
+  os_init();
 
   os_set_idle_task(taskIdleTCB, taskIdleDefinition);
   os_create_task(taskATCB, taskADefinition);

@@ -1,9 +1,10 @@
 #pragma once
 
 #include <cstdint>
+#include <Wire.h>
 #include "os/os.hpp"
-#include "task.hpp"
 #include "shared.hpp"
+#include "task.hpp"
 
 constexpr uint32_t TASK_IDLE_STACK_SIZE = 128;
 constexpr uint32_t TASK_A_STACK_SIZE = 256;
@@ -23,28 +24,46 @@ void taskIdle() {
 
 void taskA() {
   while (true) {
-    os_mutex_lock(&sharedMutex);
+    os_mutex_lock(&i2cMutex);
 
-    shared.a++;
-
-    for (volatile int i = 0; i < 500; i++) {
+    if (distance.available()) {
+      latestDistanceMm = distance.get();
     }
 
-    shared.b++;
+    os_mutex_unlock(&i2cMutex);
 
-    os_mutex_unlock(&sharedMutex);
+    os_delay(50);
   }
 }
 
 void taskB() {
   while (true) {
-    os_mutex_lock(&sharedMutex);
+    int d = latestDistanceMm;
 
-    if (shared.a != shared.b) {
-      shared.mismatches++;
+    int litCount = 0;
+    if (d > 0) {
+      int clamped = constrain(d, 50, 400);
+      litCount = map(clamped, 400, 50, 0, 8);
     }
 
-    os_mutex_unlock(&sharedMutex);
+    ModulinoColor color = GREEN;
+    if (litCount >= 6) {
+      color = RED;
+    } else if (litCount >= 3) {
+      color = YELLOW;
+    }
+
+    os_mutex_lock(&i2cMutex);
+
+    pixels.clear();
+    for (int i = 0; i < litCount; i++) {
+      pixels.set(i, color, 20);  // brightness 0-100
+    }
+    pixels.show();
+
+    os_mutex_unlock(&i2cMutex);
+
+    os_delay(50);
   }
 }
 
