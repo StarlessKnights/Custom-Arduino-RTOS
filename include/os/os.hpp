@@ -30,10 +30,10 @@ void os_delay(uint32_t ms);
 
 extern "C" uint32_t* os_switch_context(uint32_t* outgoing_sp);
 
-// Registers a statically allocated task. Traps (os_fatal) on an invalid task or a full table.
-// Registration order is run order for the first task: os_start() runs the first registered task.
 void os_create_task(TaskControlBlock& tcb);
-[[noreturn]] void os_fatal();
+
+[[noreturn]]
+void os_fatal();
 void os_start();
 
 void os_mutex_init(Mutex* m);

@@ -6,17 +6,15 @@ enum class TaskState : uint8_t { Ready, Running, Blocked, Terminated };
 
 struct Mutex;
 
-// Smallest stack a task may have: the initial context frame (72 B) plus headroom.
+// initial ctx frame is 18 * 4 which is 72
 constexpr uint32_t MIN_TASK_STACK_SIZE = 128;
 
 struct TaskControlBlock {
-  // static description (set once at declaration)
   const char* name;
   void (*entry)();
   uint32_t* stackBase;
   uint32_t stackSize;  // bytes
 
-  // runtime state
   uint32_t* savedStackPointer;  // sp saved from task
   TaskState state;
   uint32_t wakeTick;
@@ -28,8 +26,6 @@ struct Mutex {
   TaskControlBlock* owner;
 };
 
-// A statically allocated task: owns its stack and TCB, so the stack size is written once.
-//   static Task<512> sensor{"sensor", sensorEntry};
 template <uint32_t StackBytes>
 struct Task {
   static_assert(StackBytes >= MIN_TASK_STACK_SIZE, "task stack too small");
