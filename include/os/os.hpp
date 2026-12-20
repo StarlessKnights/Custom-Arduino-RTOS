@@ -25,14 +25,15 @@ inline void os_enable_fpu() {
 }
 
 void os_init();
-uint32_t* os_build_initial_stack(const TaskDefinition& definition);
 
 void os_delay(uint32_t ms);
-void os_delay_hz(uint32_t hz);
 
 extern "C" uint32_t* os_switch_context(uint32_t* outgoing_sp);
-bool os_create_task(TaskControlBlock& tcb, const TaskDefinition& definition);
-bool os_set_idle_task(TaskControlBlock& tcb, const TaskDefinition& definition);
+
+// Registers a statically allocated task. Traps (os_fatal) on an invalid task or a full table.
+// Registration order is run order for the first task: os_start() runs the first registered task.
+void os_create_task(TaskControlBlock& tcb);
+[[noreturn]] void os_fatal();
 void os_start();
 
 void os_mutex_init(Mutex* m);

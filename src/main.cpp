@@ -13,9 +13,8 @@ void setup() {
   os_mutex_init(&i2cMutex);
   os_init();
 
-  os_set_idle_task(taskIdleTCB, taskIdleDefinition);
-  os_create_task(taskATCB, taskADefinition);
-  os_create_task(taskBTCB, taskBDefinition);
+  os_create_task(taskATCB);
+  os_create_task(taskBTCB);
 
   os_start();
 }

@@ -7,8 +7,28 @@ constexpr uint32_t CONTEXT_WORDS = 18;
 constexpr uint32_t EXC_RETURN_THREAD_PSP_BASIC = 0xFFFFFFFD;
 constexpr uint32_t CONTEXT_BYTES = CONTEXT_WORDS * sizeof(uint32_t);
 
+// kernel-owned idle task
+constexpr uint32_t IDLE_STACK_BYTES = 128;
+alignas(8) static uint32_t idleStack[IDLE_STACK_BYTES / sizeof(uint32_t)];
+static TaskControlBlock idleTcb;
+
+static void idle_entry() {
+  while (true) {
+    __asm volatile("wfi");
+  }
+}
+
+[[noreturn]] void os_fatal() {
+  __disable_irq();
+  while (true) {
+    __asm volatile("bkpt #0");
+  }
+}
+
 extern "C" [[noreturn]]
 void start_first_task(uint32_t* psp, void (*entry)(), void (*task_exit)());
+
+static void prepare_task(TaskControlBlock& tcb);
 
 void os_init() {
   os_enable_fpu();
@@ -21,6 +41,14 @@ void os_init() {
   for (uint32_t i = 0; i < MAX_TASKS; i++) {
     scheduler.taskTable[i] = nullptr;
   }
+
+  idleTcb = {};
+  idleTcb.name = "Idle";
+  idleTcb.entry = idle_entry;
+  idleTcb.stackBase = idleStack;
+  idleTcb.stackSize = IDLE_STACK_BYTES;
+  prepare_task(idleTcb);
+  scheduler.idleTask = &idleTcb;
 }
 
 [[noreturn]]
@@ -32,7 +60,7 @@ void task_exit_trampoline() {
   }
 }
 
-uint32_t* os_build_initial_stack(const TaskDefinition& definition) {
+static uint32_t* os_build_initial_stack(const TaskControlBlock& definition) {
   // Layout (low -> high): r4-r11 [0..7], EXC_RETURN [8], r0-r3,r12 [9..13], LR [14], PC [15], xPSR [16], pad [17]
 
   if (definition.stackBase == nullptr || definition.entry == nullptr || definition.stackSize < CONTEXT_BYTES) {
@@ -127,46 +155,37 @@ extern "C" uint32_t* os_switch_context(uint32_t* outgoing_sp) {
   return scheduler.currentTask->savedStackPointer;
 }
 
-bool os_create_task(TaskControlBlock& tcb, const TaskDefinition& definition) {
-  // validation
-  if (definition.entry == nullptr || definition.stackBase == nullptr || definition.stackSize < MIN_TASK_STACK_SIZE ||
-      scheduler.taskCount >= MAX_TASKS) {
-    return false;
+// Builds the initial context and resets runtime state. Traps on an invalid task.
+static void prepare_task(TaskControlBlock& tcb) {
+  if (tcb.entry == nullptr || tcb.stackBase == nullptr || tcb.stackSize < MIN_TASK_STACK_SIZE) {
+    os_fatal();
   }
 
-  uint32_t* initialSP = os_build_initial_stack(definition);
+  uint32_t* initialSP = os_build_initial_stack(tcb);
   if (initialSP == nullptr) {
-    return false;
+    os_fatal();
   }
 
   tcb.savedStackPointer = initialSP;
-  tcb.definition = &definition;
   tcb.state = TaskState::Ready;
+  tcb.wakeTick = 0;
+  tcb.waitingOn = nullptr;
+}
+
+void os_create_task(TaskControlBlock& tcb) {
+  if (scheduler.taskCount >= MAX_TASKS) {
+    os_fatal();
+  }
+
+  prepare_task(tcb);
 
   scheduler.taskTable[scheduler.taskCount] = &tcb;
   scheduler.taskCount++;
-
-  return true;
-}
-
-bool os_set_idle_task(TaskControlBlock& tcb, const TaskDefinition& definition) {
-  uint32_t* initialSP = os_build_initial_stack(definition);
-  if (initialSP == nullptr) {
-    return false;
-  }
-
-  tcb.savedStackPointer = initialSP;
-  tcb.definition = &definition;
-  tcb.state = TaskState::Ready;
-
-  scheduler.idleTask = &tcb;
-
-  return true;
 }
 
 void os_start() {
-  if (scheduler.taskCount == 0 || scheduler.idleTask == nullptr) {
-    return;
+  if (scheduler.taskCount == 0) {
+    os_fatal();
   }
 
   // set pendsv to lowest priority
@@ -177,7 +196,7 @@ void os_start() {
   static constexpr uint32_t SYST_RVR = 0xE000E014;
   static constexpr uint32_t SYST_CVR = 0xE000E018;
 
-  *(volatile uint32_t*)SYST_RVR = 48000 - 1;  // reload value (1 ms)
+  *(volatile uint32_t*)SYST_RVR = F_CPU / 1000 - 1;  // reload value (1 ms)
   *(volatile uint32_t*)SYST_CVR = 0;          // clear current value
   *(volatile uint32_t*)SYST_CSR = 0x07;
 
@@ -189,7 +208,7 @@ void os_start() {
   // skip reserved portion of stack
   uint32_t* topOfStack = first->savedStackPointer + CONTEXT_WORDS;
 
-  start_first_task(topOfStack, first->definition->entry, task_exit_trampoline);
+  start_first_task(topOfStack, first->entry, task_exit_trampoline);
 }
 
 extern "C" void SysTick_Handler() {
