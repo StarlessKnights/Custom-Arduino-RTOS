@@ -5,3 +5,4 @@ volatile int latestDistanceMm = -1;
 
 ModulinoDistance distance;
 ModulinoPixels pixels;
+ModulinoBuzzer buzzer;

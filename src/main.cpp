@@ -9,6 +9,7 @@ void setup() {
   Modulino.begin();
   distance.begin();
   pixels.begin();
+  buzzer.begin();
 
   os_mutex_init(&i2cMutex);
   os_init();

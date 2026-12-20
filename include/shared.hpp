@@ -8,3 +8,4 @@ extern volatile int latestDistanceMm;
 
 extern ModulinoDistance distance;
 extern ModulinoPixels pixels;
+extern ModulinoBuzzer buzzer;
