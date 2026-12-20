@@ -16,6 +16,14 @@ inline void os_disable_fpu() {
   __asm volatile("isb" ::: "memory");
 }
 
+inline void os_enable_fpu() {
+  volatile uint32_t* cpacr = reinterpret_cast<volatile uint32_t*>(SCB_CPACR_ADDR);
+  *cpacr |= CPACR_FPU_MASK;
+
+  __asm volatile("dsb");
+  __asm volatile("isb");
+}
+
 void os_init();
 uint32_t* os_build_initial_stack(const TaskDefinition& definition);
 

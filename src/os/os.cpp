@@ -3,14 +3,15 @@
 #include "os/scheduler.hpp"
 
 constexpr uint32_t MIN_TASK_STACK_SIZE = 64;
-constexpr uint32_t CONTEXT_WORDS = 16;
+constexpr uint32_t CONTEXT_WORDS = 18;
+constexpr uint32_t EXC_RETURN_THREAD_PSP_BASIC = 0xFFFFFFFD;
 constexpr uint32_t CONTEXT_BYTES = CONTEXT_WORDS * sizeof(uint32_t);
 
 extern "C" [[noreturn]]
 void start_first_task(uint32_t* psp, void (*entry)(), void (*task_exit)());
 
 void os_init() {
-  os_disable_fpu();
+  os_enable_fpu();
 
   scheduler.currentTask = nullptr;
   scheduler.idleTask = nullptr;
@@ -32,6 +33,8 @@ void task_exit_trampoline() {
 }
 
 uint32_t* os_build_initial_stack(const TaskDefinition& definition) {
+  // Layout (low -> high): r4-r11 [0..7], EXC_RETURN [8], r0-r3,r12 [9..13], LR [14], PC [15], xPSR [16], pad [17]
+
   if (definition.stackBase == nullptr || definition.entry == nullptr || definition.stackSize < CONTEXT_BYTES) {
     return nullptr;
   }
@@ -43,7 +46,7 @@ uint32_t* os_build_initial_stack(const TaskDefinition& definition) {
 
   auto* sp = reinterpret_cast<uint32_t*>(stackEnd);
 
-  // reserve 16 words inside the existing stack for the initial context (registers)
+  // reserve words inside the existing stack for the initial context (registers)
   sp -= CONTEXT_WORDS;
 
   // in the case that alignment somehow pushes the ptr below the stack base
@@ -56,14 +59,17 @@ uint32_t* os_build_initial_stack(const TaskDefinition& definition) {
     sp[i] = 0;
   }
 
+  // Fresh tasks haven't touched the FPU, so they use the standard frame
+  sp[8] = EXC_RETURN_THREAD_PSP_BASIC;
+
   // LR register
-  sp[13] = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(&task_exit_trampoline));
+  sp[14] = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(&task_exit_trampoline));
 
   // PC register
-  sp[14] = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(definition.entry));
+  sp[15] = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(definition.entry));
 
   // xPSR register with thumb bit set
-  sp[15] = 0x01000000;
+  sp[16] = 0x01000000;
 
   return sp;
 }

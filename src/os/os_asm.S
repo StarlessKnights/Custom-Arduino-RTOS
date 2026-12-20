@@ -45,14 +45,23 @@ SVC_Handler:
 .thumb_func
 PendSV_Handler:
     mrs r0, psp
-    stmdb r0!, {r4-r11}
 
-    @ push lr to keep EXC_RETURN value safe to exit the exception handler
+    tst lr, #0x10
+    it eq
+    vstmdbeq r0!, {s16-s31}
+
+    stmdb r0!, {r4-r11, lr}
+
     push {r12, lr}
     bl os_switch_context
     pop {r12, lr}
 
-    ldmia r0!, {r4-r11}
+    ldmia r0!, {r4-r11, lr}
+
+    tst lr, #0x10
+    it eq
+    vldmiaeq r0!, {s16-s31}
+
     msr psp, r0
     isb
     bx lr

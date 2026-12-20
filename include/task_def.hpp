@@ -7,8 +7,8 @@
 #include "task.hpp"
 
 constexpr uint32_t TASK_IDLE_STACK_SIZE = 128;
-constexpr uint32_t TASK_A_STACK_SIZE = 256;
-constexpr uint32_t TASK_B_STACK_SIZE = 256;
+constexpr uint32_t TASK_A_STACK_SIZE = 512;
+constexpr uint32_t TASK_B_STACK_SIZE = 512;
 
 // === STACK DEFINITIONS ===
 alignas(8) static uint32_t idleTaskStack[TASK_IDLE_STACK_SIZE / sizeof(uint32_t)];
@@ -28,6 +28,8 @@ void taskA() {
 
     if (distance.available()) {
       latestDistanceMm = distance.get();
+    } else {
+      latestDistanceMm = -1;
     }
 
     os_mutex_unlock(&i2cMutex);
