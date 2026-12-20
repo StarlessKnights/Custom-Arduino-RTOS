@@ -1,5 +1,5 @@
 #include <Arduino.h>
-#include "task_def.hpp"
+#include "tasks.hpp"
 #include "os/os.hpp"
 #include "shared.hpp"
 #include <Wire.h>
@@ -13,8 +13,7 @@ void setup() {
   os_mutex_init(&i2cMutex);
   os_init();
 
-  os_create_task(taskATCB);
-  os_create_task(taskBTCB);
+  tasks_register();
 
   os_start();
 }

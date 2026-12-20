@@ -2,7 +2,6 @@
 #include <Arduino.h>
 #include "os/scheduler.hpp"
 
-constexpr uint32_t MIN_TASK_STACK_SIZE = 64;
 constexpr uint32_t CONTEXT_WORDS = 18;
 constexpr uint32_t EXC_RETURN_THREAD_PSP_BASIC = 0xFFFFFFFD;
 constexpr uint32_t CONTEXT_BYTES = CONTEXT_WORDS * sizeof(uint32_t);

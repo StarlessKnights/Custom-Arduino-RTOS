@@ -3,8 +3,9 @@
 #include <Modulino.h>
 #include "task.hpp"
 
-static Mutex i2cMutex;
-static volatile int latestDistanceMm = -1;
+// Defined in src/shared.cpp
+extern Mutex i2cMutex;
+extern volatile int latestDistanceMm;
 
-ModulinoDistance distance;
-ModulinoPixels pixels;
+extern ModulinoDistance distance;
+extern ModulinoPixels pixels;
