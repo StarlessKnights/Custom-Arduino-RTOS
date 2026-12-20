@@ -1,29 +1,9 @@
-#pragma once
-
-#include <cstdint>
-#include <Wire.h>
+#include <Arduino.h>
+#include "tasks/tasks.hpp"
 #include "os/os.hpp"
 #include "shared.hpp"
-#include "task.hpp"
 
-// === TASK FUNCTIONS ===
-void taskAEntry() {
-  while (true) {
-    os_mutex_lock(&i2cMutex);
-
-    if (distance.available()) {
-      latestDistanceMm = distance.get();
-    } else {
-      latestDistanceMm = -1;
-    }
-
-    os_mutex_unlock(&i2cMutex);
-
-    os_delay(50);
-  }
-}
-
-void taskBEntry() {
+void pixels_task_entry() {
   while (true) {
     int d = latestDistanceMm;
 
@@ -53,7 +33,3 @@ void taskBEntry() {
     os_delay(50);
   }
 }
-
-// === TASKS ===
-static Task<512> taskA{"Task A", taskAEntry};
-static Task<512> taskB{"Task B", taskBEntry};
