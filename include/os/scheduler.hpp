@@ -2,7 +2,7 @@
 
 #include "task.hpp"
 
-constexpr uint8_t MAX_TASKS = 3;
+constexpr uint8_t MAX_TASKS = 4;
 
 struct Scheduler {
   TaskControlBlock* currentTask;
