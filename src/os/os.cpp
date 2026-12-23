@@ -17,7 +17,8 @@ static void idle_entry() {
   }
 }
 
-[[noreturn]] void os_fatal() {
+[[noreturn]]
+void os_fatal() {
   __disable_irq();
   while (true) {
     __asm volatile("bkpt #0");
@@ -196,7 +197,7 @@ void os_start() {
   static constexpr uint32_t SYST_CVR = 0xE000E018;
 
   *(volatile uint32_t*)SYST_RVR = F_CPU / 1000 - 1;  // reload value (1 ms)
-  *(volatile uint32_t*)SYST_CVR = 0;          // clear current value
+  *(volatile uint32_t*)SYST_CVR = 0;                 // clear current value
   *(volatile uint32_t*)SYST_CSR = 0x07;
 
   TaskControlBlock* first = scheduler.taskTable[0];

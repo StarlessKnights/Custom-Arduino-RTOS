@@ -1,17 +1,12 @@
 # Arduino UNO R4 WiFi RTOS
 
-A small cooperative/preemptive RTOS written from scratch for the Arduino UNO R4 WiFi (Renesas RA4M1, ARM Cortex-M4). It runs four Modulino tasks: distance sensing, pixel output, a proximity buzzer, and on-stack telemetry.
+A small cooperative/preemptive RTOS written from scratch for the Arduino UNO R4 WiFi (Renesas RA4M1, ARM Cortex-M4). It runs a single demo task that prints a counter over serial.
 
 This is also my second true embedded project!
 
 ## Hardware
 
 - Arduino UNO R4 WiFi
-- Arduino Modulino Distance
-- Arduino Modulino Pixels
-- Arduino Modulino Buzzer
-
-Connect the Modulinos on the Qwiic/I2C chain. The firmware talks to them through `Arduino_Modulino`.
 
 ## What the kernel does
 
@@ -28,20 +23,14 @@ Current limits:
 | --- | --- |
 | Max user tasks | 4 |
 | Tick | 1 ms |
-| Distance / pixels / buzzer stacks | 512 B each |
-| Telemetry stack | 4096 B |
+| Counter stack | 1024 B |
 | Idle stack | 128 B |
 
 ## Tasks
 
 | Task | Period | Role |
 | --- | --- | --- |
-| `distance` | 50 ms | Reads Modulino Distance into `latestDistanceMm` (`-1` if no reading) |
-| `pixels` | 50 ms | Maps distance to 0–8 lit pixels, green → yellow → red as the object gets closer |
-| `buzzer` | varies | Beeps faster and higher as the object approaches; silent outside 1–400 mm |
-| `telemetry` | 100 ms | Writes a 240-sample ring buffer of `{tick, distanceMm}` on its own stack |
-
-I2C access is serialized with `i2cMutex`. The telemetry log is meant to be inspected from a debugger dump of the telemetry stack, not printed over serial.
+| `counter` | 1000 ms | Prints an incrementing count over `Serial` at 115200 baud |
 
 ## Project layout
 
@@ -49,9 +38,9 @@ I2C access is serialized with `i2cMutex`. The telemetry log is meant to be inspe
 include/          Kernel and task headers
 src/os/           Kernel C++ and Cortex-M assembly
 src/tasks/        Task entry points
-src/main.cpp      Arduino setup: Modulino init, mutex, kernel start
+src/main.cpp      Arduino setup: serial init, kernel start
 src/tasks.cpp     Task objects and registration
-tools/            compile_commands.json helper and telemetry analyzer
+tools/            compile_commands.json helper
 platformio.ini    UNO R4 WiFi PlatformIO environment
 ```
 
@@ -62,6 +51,7 @@ Install [PlatformIO Core](https://docs.platformio.org/en/latest/core/installatio
 ```sh
 pio run
 pio run --target upload
+pio device monitor
 ```
 
 The default environment is `uno_r4_wifi`. Debug builds use CMSIS-DAP (`debug_tool = cmsis-dap` in `platformio.ini`).
@@ -83,23 +73,6 @@ VS Code and Zed are already configured to launch clangd with:
 ```
 
 That glob matches PlatformIO’s ARM toolchain without hard-coding a home directory.
-
-## Telemetry analysis
-
-After the telemetry task has been running, dump its stack from a debugger to `telemetry_stack.bin`, then:
-
-```sh
-python3 tools/analyze_telemetry.py telemetry_stack.bin
-python3 tools/analyze_telemetry.py telemetry_stack.bin --csv samples.csv --plot samples.png
-```
-
-The analyzer reports stack high-water usage, finds the ring buffer, and prints distance stats. Plotting needs matplotlib:
-
-```sh
-python3 -m venv .venv
-source .venv/bin/activate
-pip install matplotlib
-```
 
 ## License
 
