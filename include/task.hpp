@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-enum class TaskState : uint8_t { Ready, Running, Blocked, Terminated };
+enum class TaskState : uint8_t { Ready, Running, Blocked, Waiting, Terminated };
 
 struct Mutex;
 
