@@ -5,6 +5,7 @@
 constexpr uint32_t CONTEXT_WORDS = 18;
 constexpr uint32_t EXC_RETURN_THREAD_PSP_BASIC = 0xFFFFFFFD;
 constexpr uint32_t CONTEXT_BYTES = CONTEXT_WORDS * sizeof(uint32_t);
+constexpr uint32_t STACK_FILL_PATTERN = 0xDEADBEEF;
 
 // kernel-owned idle task
 constexpr uint32_t IDLE_STACK_BYTES = 128;
@@ -200,6 +201,10 @@ static void update_priorities() {
 static void prepare_task(TaskControlBlock& tcb) {
   if (tcb.entry == nullptr || tcb.stackBase == nullptr || tcb.stackSize < MIN_TASK_STACK_SIZE) {
     os_fatal();
+  }
+
+  for (uint32_t i = 0; i < tcb.stackSize / sizeof(uint32_t); i++) {
+    tcb.stackBase[i] = STACK_FILL_PATTERN;
   }
 
   uint32_t* initialSP = os_build_initial_stack(tcb);
