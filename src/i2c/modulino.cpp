@@ -26,7 +26,7 @@ static bool responds(uint8_t address) {
   return Wire1.endTransmission() == 0;
 }
 
-// for devices whose address the library discovers. `ready` is cleared when the device goes
+// for devices whose address the library discovers. ready is cleared when the device goes
 // missing so that it gets initialised again after being plugged back in.
 template <class Device, class Fn>
 static uint8_t with_module(Device& device, bool& ready, Fn&& fn) {
