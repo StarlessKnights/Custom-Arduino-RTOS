@@ -1,6 +1,6 @@
 # Arduino UNO R4 WiFi RTOS
 
-A small cooperative/preemptive RTOS written from scratch for the Arduino UNO R4 WiFi (Renesas RA4M1, ARM Cortex-M4). It runs a single demo task that prints a counter over serial.
+A small cooperative/preemptive RTOS written from scratch for the Arduino UNO R4 WiFi (Renesas RA4M1, ARM Cortex-M4). It runs a counter task, an I2C bridge task, and a Modulino demo.
 
 This is also my second true embedded project!
 
@@ -23,7 +23,9 @@ Current limits:
 | --- | --- |
 | Max user tasks | 4 |
 | Tick | 1 ms |
-| Counter stack | 1024 B |
+| Counter and demo stacks | 1024 B |
+| I2C bridge stack | 2048 B |
+| I2C queue | 7 pending requests |
 | Idle stack | 128 B |
 
 A task that never blocks starves every lower-priority task.
@@ -32,7 +34,31 @@ A task that never blocks starves every lower-priority task.
 
 | Task | Period | Role |
 | --- | --- | --- |
-| `counter` | 1000 ms | Prints an incrementing count over `Serial` at 115200 baud |
+| `counter` | 1000 ms | Increments a counter (priority 1) |
+| `i2cbridge` | On demand | Sole owner of `Wire1`; sleeps until a request arrives (priority 2) |
+| `modulinodemo` | 20 ms | Beeps the Modulino Buzzer when a Modulino button is pressed (priority 1) |
+
+## I2C and Modulino
+
+Every I2C access goes through one first-in, first-out queue served by `i2cbridge`. Each call blocks the calling task until it is done.
+
+- `i2c_bridge_transact()` runs a raw write, read or write-read.
+- `i2c_bridge_call()` runs a function on the bridge task, where it can safely use `Wire1` or the Modulino library.
+- `include/i2c/modulino.hpp` has ready-made helpers for Buttons, Joystick, Knob, Buzzer, Vibro, Pixels, both relays, Distance, Movement, Thermo, Pressure and Light. LED Matrix, Motors and Hub are not covered.
+
+```cpp
+float mm;
+if (modulino_distance_read(mm) == 0) {
+  // use mm
+}
+```
+
+Rules and limits:
+
+- Don't use `Wire1` or `Modulino` from any other task.
+- A function passed to `i2c_bridge_call()` must not submit another request.
+- Some vendor sensor drivers can retry forever if a device is unplugged mid-transfer. Tasks at priority 2 or lower would stop running.
+- A busy task above priority 2 delays all I2C.
 
 ## Project layout
 

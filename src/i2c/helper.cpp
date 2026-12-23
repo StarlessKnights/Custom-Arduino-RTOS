@@ -4,6 +4,11 @@
 #include <Arduino.h>
 
 uint8_t i2c_bridge_transact(I2CRequest* request) {
+  // the bridge would wait on itself
+  if (scheduler.currentTask == i2cBridgeTcb) {
+    return I2C_ERR_REENTRANT;
+  }
+
   request->done = false;
   request->caller = scheduler.currentTask;
 
@@ -18,6 +23,10 @@ uint8_t i2c_bridge_transact(I2CRequest* request) {
   i2cQueue[qHead] = request;
   qHead = nextHead;
 
+  if (i2cBridgeTcb != nullptr && i2cBridgeTcb->state == TaskState::Waiting) {
+    i2cBridgeTcb->state = TaskState::Ready;
+  }
+
   scheduler.currentTask->state = TaskState::Waiting;
   __enable_irq();
 
@@ -31,4 +40,14 @@ uint8_t i2c_bridge_transact(I2CRequest* request) {
   }
 
   return request->status;
+}
+
+uint8_t i2c_bridge_run(I2CJob job, void* arg) {
+  I2CRequest request{};
+
+  request.op = I2COp::Job;
+  request.job = job;
+  request.jobArg = arg;
+
+  return i2c_bridge_transact(&request);
 }
