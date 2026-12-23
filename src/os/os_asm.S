@@ -8,6 +8,7 @@
 @ r0 = psp (top of task stack)
 @ r1 = func ptr to entry
 @ r2 = func ptr to task exit
+@ this reenables interrupts
 .global start_first_task
 .type start_first_task, %function
 .thumb_func
@@ -18,6 +19,7 @@ start_first_task:
     bic r3, r3, #0x04
     msr control, r3
     isb
+    cpsie i
     mov lr, r2
     bx r1
 

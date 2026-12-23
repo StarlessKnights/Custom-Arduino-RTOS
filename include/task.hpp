@@ -19,6 +19,9 @@ struct TaskControlBlock {
   TaskState state;
   uint32_t wakeTick;
   Mutex* waitingOn;
+
+  uint8_t priority;      // effective; higher runs first, raised by priority inheritance
+  uint8_t basePriority;  // as given at construction
 };
 
 struct Mutex {
@@ -34,6 +37,6 @@ struct Task {
   alignas(8) uint32_t stack[StackBytes / sizeof(uint32_t)];
   TaskControlBlock tcb;
 
-  constexpr Task(const char* name, void (*entry)())
-      : stack{}, tcb{name, entry, stack, StackBytes, nullptr, TaskState::Ready, 0, nullptr} {}
+  constexpr Task(const char* name, void (*entry)(), uint8_t priority)
+      : stack{}, tcb{name, entry, stack, StackBytes, nullptr, TaskState::Ready, 0, nullptr, priority, priority} {}
 };

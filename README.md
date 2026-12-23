@@ -13,8 +13,8 @@ This is also my second true embedded project!
 - Builds an initial Cortex-M exception frame for each task and starts the first task on PSP
 - Uses SysTick for 1 ms ticks and PendSV for context switches
 - Saves callee-saved registers and, when needed, FPU state (`s16`–`s31`)
-- Round-robins ready tasks, with a kernel-owned idle task that sleeps in `wfi`
-- Supports `os_delay()` and a simple mutex (`os_mutex_lock()` / `os_mutex_unlock()`)
+- Runs the highest-priority ready task (higher number wins) and round-robins equal priorities, with a kernel-owned idle task that sleeps in `wfi`
+- Supports `os_delay()` and a simple mutex (`os_mutex_lock()` / `os_mutex_unlock()`) with priority inheritance
 - Traps in `os_fatal()` if a task is invalid or the task table is full
 
 Current limits:
@@ -25,6 +25,8 @@ Current limits:
 | Tick | 1 ms |
 | Counter stack | 1024 B |
 | Idle stack | 128 B |
+
+A task that never blocks starves every lower-priority task.
 
 ## Tasks
 

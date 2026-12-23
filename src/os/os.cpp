@@ -119,6 +119,39 @@ void os_delay(uint32_t ms) {
   __asm volatile("isb");
 }
 
+// Picks the highest-priority ready task, or the idle task if none is ready.
+// taskTable doubles as the round-robin queue: the chosen task moves to the back,
+// so equal priorities take turns even when higher ones run in between.
+static TaskControlBlock* take_next_task() {
+  uint32_t best = scheduler.taskCount;
+
+  for (uint32_t i = 0; i < scheduler.taskCount; i++) {
+    TaskControlBlock* candidate = scheduler.taskTable[i];
+
+    if (candidate->state != TaskState::Ready) {
+      continue;
+    }
+
+    if (best == scheduler.taskCount || candidate->priority > scheduler.taskTable[best]->priority) {
+      best = i;
+    }
+  }
+
+  if (best == scheduler.taskCount) {
+    return scheduler.idleTask;
+  }
+
+  TaskControlBlock* next = scheduler.taskTable[best];
+
+  for (uint32_t i = best + 1; i < scheduler.taskCount; i++) {
+    scheduler.taskTable[i - 1] = scheduler.taskTable[i];
+  }
+
+  scheduler.taskTable[scheduler.taskCount - 1] = next;
+
+  return next;
+}
+
 extern "C" uint32_t* os_switch_context(uint32_t* outgoing_sp) {
   scheduler.currentTask->savedStackPointer = outgoing_sp;
 
@@ -126,33 +159,41 @@ extern "C" uint32_t* os_switch_context(uint32_t* outgoing_sp) {
     scheduler.currentTask->state = TaskState::Ready;
   }
 
-  // The idle task is not in the table. If it was running, start the scan so
-  // that the first candidate is taskTable[0].
-  uint32_t currentIndex = scheduler.taskCount - 1;
-  for (uint32_t i = 0; i < scheduler.taskCount; i++) {
-    if (scheduler.taskTable[i] == scheduler.currentTask) {
-      currentIndex = i;
-      break;
-    }
-  }
-
-  for (uint32_t offset = 1; offset <= scheduler.taskCount; offset++) {
-    uint32_t nextIndex = (currentIndex + offset) % scheduler.taskCount;
-    TaskControlBlock* candidate = scheduler.taskTable[nextIndex];
-
-    if (candidate->state == TaskState::Ready) {
-      scheduler.currentTask = candidate;
-      scheduler.currentTask->state = TaskState::Running;
-
-      return scheduler.currentTask->savedStackPointer;
-    }
-  }
-
-  // nothing runnable: fall back to the idle task
-  scheduler.currentTask = scheduler.idleTask;
+  scheduler.currentTask = take_next_task();
   scheduler.currentTask->state = TaskState::Running;
 
   return scheduler.currentTask->savedStackPointer;
+}
+
+// the owner of a mutux must have the same priority as the highest-priority task that is currently
+// waiting on it. Call with interrupts disabled.
+static void update_priorities() {
+  // reset effective priorities to base priorities
+  for (uint32_t i = 0; i < scheduler.taskCount; i++) {
+    scheduler.taskTable[i]->priority = scheduler.taskTable[i]->basePriority;
+  }
+
+  // end loop when no more changes have been made
+  bool changed = true;
+  while (changed) {
+    changed = false;
+
+    for (uint32_t i = 0; i < scheduler.taskCount; i++) {
+      TaskControlBlock* waiter = scheduler.taskTable[i];
+
+      // only consider tasks that are blocked on a mutex
+      if (waiter->state != TaskState::Blocked || waiter->waitingOn == nullptr) {
+        continue;
+      }
+
+      // update owner's priority if it is lower than the waiter's priority
+      TaskControlBlock* owner = waiter->waitingOn->owner;
+      if (owner != nullptr && owner->priority < waiter->priority) {
+        owner->priority = waiter->priority;
+        changed = true;
+      }
+    }
+  }
 }
 
 // Builds the initial context and resets runtime state. Traps on an invalid task.
@@ -170,6 +211,7 @@ static void prepare_task(TaskControlBlock& tcb) {
   tcb.state = TaskState::Ready;
   tcb.wakeTick = 0;
   tcb.waitingOn = nullptr;
+  tcb.priority = tcb.basePriority;
 }
 
 void os_create_task(TaskControlBlock& tcb) {
@@ -188,6 +230,9 @@ void os_start() {
     os_fatal();
   }
 
+  // no tick or context switch until start_first_task is running on PSP
+  __disable_irq();
+
   // set pendsv to lowest priority
   *(volatile uint32_t*)0xE000ED20 |= (0xFFUL << 16);
 
@@ -200,7 +245,7 @@ void os_start() {
   *(volatile uint32_t*)SYST_CVR = 0;                 // clear current value
   *(volatile uint32_t*)SYST_CSR = 0x07;
 
-  TaskControlBlock* first = scheduler.taskTable[0];
+  TaskControlBlock* first = take_next_task();
   first->state = TaskState::Running;
   scheduler.currentTask = first;
   scheduler.running = true;
@@ -239,12 +284,14 @@ void os_mutex_lock(Mutex* m) {
     if (!m->locked) {
       m->locked = true;
       m->owner = scheduler.currentTask;
+      update_priorities();
       __enable_irq();
       return;
     }
 
     scheduler.currentTask->waitingOn = m;
     scheduler.currentTask->state = TaskState::Blocked;
+    update_priorities();
     __enable_irq();
 
     *(volatile uint32_t*)SCB_ICSR = PENDSVSET_BIT;
@@ -252,6 +299,7 @@ void os_mutex_lock(Mutex* m) {
     __asm volatile("isb");
   }
 }
+
 void os_mutex_unlock(Mutex* m) {
   __disable_irq();
 
@@ -263,21 +311,26 @@ void os_mutex_unlock(Mutex* m) {
   m->locked = false;
   m->owner = nullptr;
 
-  bool wokeSomeone = false;
+  // wake the highest-priority waiter
+  TaskControlBlock* waiter = nullptr;
   for (uint32_t i = 0; i < scheduler.taskCount; i++) {
     TaskControlBlock* t = scheduler.taskTable[i];
-    if (t->state == TaskState::Blocked && t->waitingOn == m) {
-      t->waitingOn = nullptr;
-      t->state = TaskState::Ready;
-      wokeSomeone = true;
-
-      break;  // Wake one waiter at a time
+    if (t->state == TaskState::Blocked && t->waitingOn == m && (waiter == nullptr || t->priority > waiter->priority)) {
+      waiter = t;
     }
   }
 
+  if (waiter != nullptr) {
+    waiter->waitingOn = nullptr;
+    waiter->state = TaskState::Ready;
+  }
+
+  // drop any priority inherited through this mutex
+  update_priorities();
+
   __enable_irq();
 
-  if (wokeSomeone) {
+  if (waiter != nullptr) {
     *(volatile uint32_t*)SCB_ICSR = PENDSVSET_BIT;
     __asm volatile("dsb");
     __asm volatile("isb");
