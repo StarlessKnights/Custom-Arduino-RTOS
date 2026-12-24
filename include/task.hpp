@@ -7,7 +7,7 @@ enum class TaskState : uint8_t { Ready, Running, Blocked, Waiting, Terminated };
 
 struct Mutex;
 
-// initial ctx frame is 18 * 4 which is 72
+// initial ctx frame is 17 * 4 which is 68
 constexpr uint32_t MIN_TASK_STACK_SIZE = 128;
 
 struct TaskControlBlock {

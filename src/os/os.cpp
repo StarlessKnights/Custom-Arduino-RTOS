@@ -2,7 +2,7 @@
 #include <Arduino.h>
 #include "os/scheduler.hpp"
 
-constexpr uint32_t CONTEXT_WORDS = 18;
+constexpr uint32_t CONTEXT_WORDS = 17;
 constexpr uint32_t EXC_RETURN_THREAD_PSP_BASIC = 0xFFFFFFFD;
 constexpr uint32_t CONTEXT_BYTES = CONTEXT_WORDS * sizeof(uint32_t);
 constexpr uint32_t STACK_FILL_PATTERN = 0xDEADBEEF;
@@ -21,6 +21,7 @@ static void idle_entry() {
 [[noreturn]]
 void os_fatal() {
   __disable_irq();
+
   while (true) {
     __asm volatile("bkpt #0");
   }
@@ -62,7 +63,7 @@ void task_exit_trampoline() {
 }
 
 static uint32_t* os_build_initial_stack(const TaskControlBlock& definition) {
-  // Layout (low -> high): r4-r11 [0..7], EXC_RETURN [8], r0-r3,r12 [9..13], LR [14], PC [15], xPSR [16], pad [17]
+  // Layout (low -> high): r4-r11 [0..7], EXC_RETURN [8], r0-r3,r12 [9..13], LR [14], PC [15], xPSR [16]
 
   if (definition.stackBase == nullptr || definition.entry == nullptr || definition.stackSize < CONTEXT_BYTES) {
     return nullptr;
@@ -157,6 +158,14 @@ static TaskControlBlock* take_next_task() {
   return next;
 }
 
+// true if the saved SP leaves room for a full context frame inside the task's stack
+static bool stack_pointer_valid(const TaskControlBlock& tcb) {
+  const uint32_t* sp = tcb.savedStackPointer;
+  const uint32_t* end = tcb.stackBase + tcb.stackSize / sizeof(uint32_t);
+
+  return sp >= tcb.stackBase && sp <= end - CONTEXT_WORDS;
+}
+
 extern "C" uint32_t* os_switch_context(uint32_t* outgoing_sp) {
   scheduler.currentTask->savedStackPointer = outgoing_sp;
   os_timing_switch_out(*scheduler.currentTask);
@@ -166,6 +175,11 @@ extern "C" uint32_t* os_switch_context(uint32_t* outgoing_sp) {
   }
 
   scheduler.currentTask = take_next_task();
+
+  if (!stack_pointer_valid(*scheduler.currentTask)) {
+    os_fatal();
+  }
+
   scheduler.currentTask->state = TaskState::Running;
 
   return scheduler.currentTask->savedStackPointer;
