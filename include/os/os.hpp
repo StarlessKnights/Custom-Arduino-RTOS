@@ -28,6 +28,9 @@ void os_init();
 
 void os_delay(uint32_t ms);
 
+// records an error on the calling task, 0 clears it. only call from a task.
+void os_set_error(uint32_t code);
+
 extern "C" uint32_t* os_switch_context(uint32_t* outgoing_sp);
 
 void os_create_task(TaskControlBlock& tcb);

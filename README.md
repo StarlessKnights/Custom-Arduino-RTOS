@@ -1,12 +1,14 @@
 # Arduino UNO R4 WiFi RTOS
 
-A small cooperative/preemptive RTOS written from scratch for the Arduino UNO R4 WiFi (Renesas RA4M1, ARM Cortex-M4). It runs a counter task, an I2C bridge task, and a Modulino demo.
+A small cooperative/preemptive RTOS written from scratch for the Arduino UNO R4 WiFi (Renesas RA4M1, ARM Cortex-M4). It runs a Modulino Movement task, a servo task, and an I2C bridge task.
 
 This is also my second true embedded project!
 
 ## Hardware
 
 - Arduino UNO R4 WiFi
+- Modulino Movement (Qwiic)
+- Hobby servo with its signal wire on D9
 
 ## What the kernel does
 
@@ -23,7 +25,7 @@ Current limits:
 | --- | --- |
 | Max user tasks | 4 |
 | Tick | 1 ms |
-| Counter and demo stacks | 1024 B |
+| Movement and servo stacks | 1024 B |
 | I2C bridge stack | 2048 B |
 | I2C queue | 7 pending requests |
 | Idle stack | 128 B |
@@ -34,9 +36,9 @@ A task that never blocks starves every lower-priority task.
 
 | Task | Period | Role |
 | --- | --- | --- |
-| `counter` | 1000 ms | Increments a counter (priority 1) |
 | `i2cbridge` | On demand | Sole owner of `Wire1`; sleeps until a request arrives (priority 2) |
-| `modulinodemo` | 20 ms | Beeps the Modulino Buzzer when a Modulino button is pressed (priority 1) |
+| `movement` | ~10 ms | Works out the tilt around the module's X axis from the gyro and accelerometer (priority 1) |
+| `servo` | 10 ms | Drives the servo on D9 to match the tilt, flat = 90° (priority 1) |
 
 ## I2C and Modulino
 

@@ -120,8 +120,12 @@ void os_delay(uint32_t ms) {
   __asm volatile("isb");
 }
 
-// Picks the highest-priority ready task, or the idle task if none is ready.
-// taskTable doubles as the round-robin queue: the chosen task moves to the back,
+void os_set_error(uint32_t code) {
+  scheduler.currentTask->lastError = code;
+}
+
+// picks the highest-priority ready task, or the idle task if none is ready.
+// taskTable is also the round-robin queue: the chosen task moves to the back,
 // so equal priorities take turns even when higher ones run in between.
 static TaskControlBlock* take_next_task() {
   uint32_t best = scheduler.taskCount;
@@ -216,6 +220,7 @@ static void prepare_task(TaskControlBlock& tcb) {
   tcb.state = TaskState::Ready;
   tcb.wakeTick = 0;
   tcb.waitingOn = nullptr;
+  tcb.lastError = 0;
   tcb.priority = tcb.basePriority;
 }
 

@@ -22,6 +22,8 @@ struct TaskControlBlock {
 
   uint8_t priority;      // effective; higher runs first, raised by priority inheritance
   uint8_t basePriority;  // as given at construction
+
+  volatile uint32_t lastError;  // 0 = none, set by the task itself
 };
 
 struct Mutex {
