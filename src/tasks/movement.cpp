@@ -58,6 +58,7 @@ void movement_task_entry() {
       // only an error once it has gone on too long
       if (g_ticks - lastSampleTick > STALE_SAMPLE_MS) {
         os_set_error(err);
+        started = false;  // reseed
       }
 
       os_delay(2);  // no new sample yet, one arrives about every 10 ms
@@ -100,7 +101,6 @@ void movement_task_entry() {
     }
 
     g_tiltDegrees = filter.state()[ANGLE];
-    g_tiltUpdates = g_tiltUpdates + 1;
 
     os_cycle_end();
     os_delay(5);
