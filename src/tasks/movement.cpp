@@ -48,6 +48,9 @@ void movement_task_entry() {
   bool started = false;
 
   while (true) {
+    // polls that find no sample never reach os_cycle_end(), so they are not counted
+    os_cycle_begin();
+
     Vector3 accel, gyro;
     const uint8_t err = modulino_movement_read(accel, gyro);
 
@@ -99,6 +102,7 @@ void movement_task_entry() {
     g_tiltDegrees = filter.state()[ANGLE];
     g_tiltUpdates = g_tiltUpdates + 1;
 
+    os_cycle_end();
     os_delay(5);
   }
 }

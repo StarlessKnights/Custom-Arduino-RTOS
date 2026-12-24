@@ -16,10 +16,13 @@ void servo_task_entry() {
   }
 
   while (true) {
+    os_cycle_begin();
+
     const float degrees = constrain(90.0f + SERVO_DIRECTION * g_tiltDegrees, 0.0f, 180.0f);
 
     servo.writeMicroseconds(MIN_PULSE_WIDTH + degrees / 180.0f * (MAX_PULSE_WIDTH - MIN_PULSE_WIDTH));
 
+    os_cycle_end();
     os_delay(10);
   }
 }

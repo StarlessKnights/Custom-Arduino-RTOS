@@ -37,5 +37,8 @@ inline I2CRequest* i2cQueue[I2C_QUEUE_SIZE];
 inline volatile uint8_t qHead = 0;
 inline volatile uint8_t qTail = 0;
 
+// sets Wire1 to 400 kHz. only call from the bridge task.
+void i2c_use_fast_clock();
+
 // set by the bridge task once it is running, used to wake it
 inline TaskControlBlock* i2cBridgeTcb = nullptr;

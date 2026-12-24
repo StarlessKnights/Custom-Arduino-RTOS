@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include "os/timing.hpp"
 
 enum class TaskState : uint8_t { Ready, Running, Blocked, Waiting, Terminated };
 
@@ -24,6 +25,8 @@ struct TaskControlBlock {
   uint8_t basePriority;  // as given at construction
 
   volatile uint32_t lastError;  // 0 = none, set by the task itself
+
+  TaskTiming timing;
 };
 
 struct Mutex {

@@ -6,6 +6,11 @@
 #include <Arduino_Modulino.h>
 #include <Wire.h>
 
+void i2c_use_fast_clock() {
+  Wire1.setClock(400000);
+  __increaseI2CPriority();  // setClock reopens the peripheral, so raise its interrupt priority again
+}
+
 static uint8_t run_transaction(const I2CRequest& req) {
   uint8_t err = 0;
 
@@ -32,6 +37,7 @@ static uint8_t run_transaction(const I2CRequest& req) {
 void i2cbridge_task_entry() {
   i2cBridgeTcb = scheduler.currentTask;
   Modulino.begin(Wire1);  // also starts Wire1
+  i2c_use_fast_clock();
 
   while (true) {
     // prevent preemption while we are checking the queue
@@ -55,6 +61,7 @@ void i2cbridge_task_entry() {
     // now that we've checked the queue, allow preemption.
     __enable_irq();
 
+    os_cycle_begin();
     req->status = req->op == I2COp::Job ? req->job(req->jobArg) : run_transaction(*req);
 
     // req lives on the caller's stack, so don't touch it once the caller can run
@@ -65,6 +72,7 @@ void i2cbridge_task_entry() {
     }
 
     __enable_irq();
+    os_cycle_end();
     *(volatile uint32_t*)SCB_ICSR = PENDSVSET_BIT;
   }
 }

@@ -62,6 +62,23 @@ Rules and limits:
 - Some vendor sensor drivers can retry forever if a device is unplugged mid-transfer. Tasks at priority 2 or lower would stop running.
 - A busy task above priority 2 delays all I2C.
 
+## Task timing
+
+Wrap one iteration of a task in `os_cycle_begin()` and `os_cycle_end()`. The kernel then keeps last, min, average and max for:
+
+- **exec:** CPU time the task used, excluding preemption and blocking
+- **resp:** elapsed time from begin to end
+- **period:** start to start of completed cycles
+
+A cycle that is begun again before it ends is discarded. CPU load is recorded for every task, including idle, without any markers. Interrupt time is charged to the task it interrupts, and I2C work is charged to `i2cbridge`, not to the caller.
+
+In GDB, halt the target and run:
+
+```text
+timing         print the table (microseconds)
+timing_reset   clear the stats at the next tick, then continue
+```
+
 ## Project layout
 
 ```text

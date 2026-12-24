@@ -1,5 +1,6 @@
 #include "i2c/modulino.hpp"
 #include "i2c/helper.hpp"
+#include "i2c/shared.hpp"
 #include <Arduino.h>
 #include <Arduino_Modulino.h>
 #include <cmath>
@@ -31,7 +32,12 @@ static bool responds(uint8_t address) {
 template <class Device, class Fn>
 static uint8_t with_module(Device& device, bool& ready, Fn&& fn) {
   return i2c_bridge_call([&]() -> uint8_t {
-    ready = ready ? responds(device.getAddress()) : static_cast<bool>(device.begin());
+    if (ready) {
+      ready = responds(device.getAddress());
+    } else {
+      ready = device.begin();
+      i2c_use_fast_clock();
+    }
 
     return ready ? fn() : I2C_ERR_NO_DEVICE;
   });
@@ -49,6 +55,7 @@ static uint8_t with_sensor(Device& device, bool& ready, uint8_t address, Fn&& fn
 
     if (!ready) {
       ready = device.begin();
+      i2c_use_fast_clock();
     }
 
     return ready ? fn() : I2C_ERR_NO_DEVICE;

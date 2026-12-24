@@ -159,6 +159,7 @@ static TaskControlBlock* take_next_task() {
 
 extern "C" uint32_t* os_switch_context(uint32_t* outgoing_sp) {
   scheduler.currentTask->savedStackPointer = outgoing_sp;
+  os_timing_switch_out(*scheduler.currentTask);
 
   if (scheduler.currentTask->state == TaskState::Running) {
     scheduler.currentTask->state = TaskState::Ready;
@@ -221,6 +222,7 @@ static void prepare_task(TaskControlBlock& tcb) {
   tcb.wakeTick = 0;
   tcb.waitingOn = nullptr;
   tcb.lastError = 0;
+  tcb.timing = {};
   tcb.priority = tcb.basePriority;
 }
 
@@ -255,6 +257,8 @@ void os_start() {
   *(volatile uint32_t*)SYST_CVR = 0;                 // clear current value
   *(volatile uint32_t*)SYST_CSR = 0x07;
 
+  os_timing_start();
+
   TaskControlBlock* first = take_next_task();
   first->state = TaskState::Running;
   scheduler.currentTask = first;
@@ -268,6 +272,7 @@ void os_start() {
 
 extern "C" void SysTick_Handler() {
   g_ticks++;
+  os_timing_tick();
 
   for (uint32_t i = 0; i < scheduler.taskCount; i++) {
     TaskControlBlock* t = scheduler.taskTable[i];

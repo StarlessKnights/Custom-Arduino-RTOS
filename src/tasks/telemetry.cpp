@@ -11,6 +11,7 @@ void telemetry_task_entry() {
 
   while (true) {
     os_delay(REPORT_PERIOD_MS);
+    os_cycle_begin();
 
     const uint32_t now = g_ticks;
     const uint32_t updates = g_tiltUpdates;
@@ -24,5 +25,7 @@ void telemetry_task_entry() {
     Serial.print(rateHz, 1);
     Serial.print(" movement_err=");
     Serial.println(movement_tcb().lastError);
+
+    os_cycle_end();
   }
 }
